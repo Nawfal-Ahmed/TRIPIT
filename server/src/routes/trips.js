@@ -68,7 +68,27 @@ router.patch("/:id", async (req, res) => {
     if (parsed.data.pace !== undefined) doc.pace = parsed.data.pace;
     if (parsed.data.interests !== undefined) doc.interests = parsed.data.interests;
     if (parsed.data.constraints) {
-      doc.constraints = { ...(doc.constraints?.toObject?.() ?? {}), ...parsed.data.constraints };
+      const existingConstraints = doc.constraints?.toObject?.() ?? {};
+      const existingBases =
+        existingConstraints.regionBases instanceof Map
+          ? Object.fromEntries(existingConstraints.regionBases.entries())
+          : existingConstraints.regionBases && typeof existingConstraints.regionBases === "object"
+          ? { ...existingConstraints.regionBases }
+          : {};
+      const incomingBases = parsed.data.constraints.regionBases;
+      const mergedBases = incomingBases
+        ? { ...existingBases, ...incomingBases }
+        : existingBases;
+      // Remove empty values so clearing a region's base unsets it cleanly
+      for (const [k, v] of Object.entries(mergedBases)) {
+        if (!String(v ?? "").trim()) delete mergedBases[k];
+      }
+      doc.constraints = {
+        ...existingConstraints,
+        ...parsed.data.constraints,
+        regionBases: mergedBases,
+      };
+      doc.markModified("constraints");
     }
     if (parsed.data.constraints?.travelMode && parsed.data.constraints.travelMode !== prevMode) {
       for (const day of doc.days) {

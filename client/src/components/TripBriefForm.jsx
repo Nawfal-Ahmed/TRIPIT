@@ -212,8 +212,16 @@ export function TripBriefForm({ statusInfo }) {
   async function resolveDestinationPayload() {
     const country = selectedCountry.trim() || countryQuery.trim() || "Japan";
     const firstState = selectedStates[0];
+    const destLabel =
+      selectedStates.length === 1
+        ? `${selectedStates[0]}, ${country}`
+        : selectedStates.length === 2
+        ? `${selectedStates[0]} & ${selectedStates[1]}, ${country}`
+        : selectedStates.length > 2
+        ? `${selectedStates[0]} to ${selectedStates[selectedStates.length - 1]}, ${country}`
+        : country;
 
-    // Prefer exact real coordinates from OpenStreetMap Nominatim for any chosen state/city worldwide
+    // Prefer exact real coordinates from /api/regions/search (catalog + OpenStreetMap)
     if (firstState) {
       try {
         const res = await fetch(
@@ -223,7 +231,7 @@ export function TripBriefForm({ statusInfo }) {
           const data = await res.json();
           if (data.match?.lat != null && data.match?.lng != null && Number.isFinite(data.match.lat)) {
             return {
-              destinationName: `${data.match.name}, ${country}`,
+              destinationName: destLabel,
               destLat: data.match.lat,
               destLng: data.match.lng,
             };
@@ -237,11 +245,11 @@ export function TripBriefForm({ statusInfo }) {
     if (matchedCountryPreset) {
       for (const stateName of selectedStates) {
         const m = matchedCountryPreset.suggestedStates.find((st) => st.name.toLowerCase() === stateName.toLowerCase());
-        if (m?.mappedCity && m.lat != null && m.lng != null) return { destinationName: m.mappedCity, destLat: m.lat, destLng: m.lng };
+        if (m?.mappedCity && m.lat != null && m.lng != null) return { destinationName: destLabel, destLat: m.lat, destLng: m.lng };
       }
-      return { destinationName: matchedCountryPreset.defaultDestination, destLat: matchedCountryPreset.lat, destLng: matchedCountryPreset.lng };
+      return { destinationName: destLabel, destLat: matchedCountryPreset.lat, destLng: matchedCountryPreset.lng };
     }
-    return { destinationName: firstState ? `${firstState}, ${country}` : country, destLat: 35.6762, destLng: 139.6503 };
+    return { destinationName: destLabel, destLat: 35.6762, destLng: 139.6503 };
   }
 
   async function handleSubmit() {

@@ -224,6 +224,81 @@ body {
   box-shadow: 0 10px 24px rgba(15, 118, 110, 0.42);
 }
 
+/* Uncluttered Stay-picker markers */
+.tripit-stay-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  opacity: 0.88;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.tripit-stay-dot:hover,
+.tripit-stay-dot--active {
+  transform: scale(1.28);
+  opacity: 1;
+  z-index: 15 !important;
+}
+
+.tripit-stay-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid rgba(15, 118, 110, 0.45);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.tripit-stay-option:hover {
+  transform: scale(1.06);
+  border-color: #0f766e;
+  background: #ffffff;
+  z-index: 22 !important;
+}
+.tripit-stay-option__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #0f766e;
+  flex-shrink: 0;
+}
+
+.tripit-stay-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.45), 0 0 0 4px rgba(20, 184, 166, 0.24);
+  cursor: pointer;
+  z-index: 30 !important;
+  transition: transform 120ms ease;
+}
+.tripit-stay-chosen:hover {
+  transform: scale(1.06);
+}
+
 @keyframes tripitSlideInRight {
   from { opacity: 0; transform: translate3d(24px, 0, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }

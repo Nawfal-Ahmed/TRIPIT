@@ -3,7 +3,7 @@ import { getCachedQuery, setCachedQuery } from "../lib/repository.js";
 import { getCountryCode, isKnownInOtherCountry, searchLocalRegions, similarityScore } from "../lib/regions.js";
 
 const router = Router();
-const USER_AGENT = "TRIPIT-TripPlanner/1.0 (https://localhost; educational dev app)";
+const USER_AGENT = "TRIPIT-TripPlanner/1.0 (+https://tripit-eight.vercel.app)";
 const ALLOWED_PLACE_TYPES = new Set([
   "country", "state", "region", "province", "territory", "county", "state_district",
   "district", "city", "town", "municipality", "village", "borough", "suburb",
@@ -77,6 +77,9 @@ router.get("/search", async (req, res) => {
     score: h.score,
     matchType: h.matchType,
     verifiedBy: h.verifiedBy,
+    hubCity: h.hubCity ?? h.name,
+    lat: h.lat ?? undefined,
+    lng: h.lng ?? undefined,
   }));
   const remoteHits = q.length >= 2 ? await queryNominatimInCountry(country, q) : [];
 
@@ -84,7 +87,24 @@ router.get("/search", async (req, res) => {
   for (const hit of [...localHits, ...remoteHits]) {
     const key = hit.name.toLowerCase();
     const existing = merged.get(key);
-    if (!existing || hit.score > existing.score) merged.set(key, hit);
+    if (!existing) {
+      merged.set(key, hit);
+    } else if (hit.score > existing.score) {
+      merged.set(key, {
+        ...hit,
+        hubCity: hit.hubCity ?? existing.hubCity,
+        lat: hit.lat ?? existing.lat,
+        lng: hit.lng ?? existing.lng,
+      });
+    } else {
+      // Never drop valid coordinates or hubCity from the secondary hit
+      merged.set(key, {
+        ...existing,
+        hubCity: existing.hubCity ?? hit.hubCity,
+        lat: existing.lat ?? hit.lat,
+        lng: existing.lng ?? hit.lng,
+      });
+    }
   }
   const suggestions = Array.from(merged.values())
     .sort((a, b) => (Math.abs(b.score - a.score) > 0.04 ? b.score - a.score : a.verifiedBy === "catalog" ? -1 : 1))

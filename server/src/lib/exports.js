@@ -70,7 +70,12 @@ export function generateMarkdown(trip) {
     const mapsRoute = buildGoogleMapsDayRouteUrl(
       day.items.map((i) => ({ name: i.displayName, lat: i.lat, lng: i.lng }))
     );
-    lines.push(`## Day ${day.dayNumber}: ${day.theme || day.neighborhood} (${formatShortDate(day.date)})`);
+    lines.push(`## Day ${day.dayNumber}: ${day.theme || day.neighborhood}${day.region ? ` — ${day.region}` : ""} (${formatShortDate(day.date)})`);
+    if (day.travelFromPrev?.summary) {
+      lines.push(`> **Inter-region transfer:** ${day.travelFromPrev.summary}`);
+      if (day.travelFromPrev.advice) lines.push(`> ${day.travelFromPrev.advice}`);
+      lines.push("");
+    }
     if (mapsRoute) lines.push(`[Open Day ${day.dayNumber} route in Google Maps](${mapsRoute})`);
     lines.push("");
     for (const item of day.items) {

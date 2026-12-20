@@ -21,6 +21,7 @@ export const TripConstraintsSchema = z.object({
   dietary: z.enum(["none", "vegetarian", "vegan", "halal", "gluten_free"]).optional().default("none"),
   travelMode: z.enum(TRAVEL_MODES).optional().default("walk"),
   lodgingArea: z.string().max(120).optional().default(""),
+  regionBases: z.record(z.string().trim().min(1).max(120), z.string().max(120)).optional().default({}),
   preferredStates: z.array(z.string().trim().min(1).max(80)).max(20).optional().default([]),
   dailyBudgetUsd: z.number().int().positive().max(10000).optional(),
   groupSize: z.number().int().min(1).max(20).optional().default(2),

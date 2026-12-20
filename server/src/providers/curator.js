@@ -6,6 +6,7 @@ function buildCompactCandidatePayload(candidates) {
     id: c.candidateId,
     name: c.name,
     category: c.category,
+    region: c.region || undefined,
     zone: c.zone || c.neighborhood || "central",
     slots: c.slotHints,
     tags: c.interestTags,
@@ -29,17 +30,32 @@ function buildSystemPrompt() {
     "6. Write concise, helpful 1-sentence `rationale` explaining why the stop fits this trip.",
     "7. Return strictly valid JSON matching the requested schema.",
     "8. Include EVERY requested `dayNumber` in `days` (never skip or omit a day). Every day MUST include at least 2 visiting-site `activity` stops.",
+    "9. MULTI-REGION RULE: If a day specifies a `region`, you MUST select ONLY candidates whose `region` exactly matches that day's `region`. Never mix places from two different regions/states on the same day. On a day with `travelFromPrev`, mention the arrival naturally in the day's theme.",
   ].join("\n");
 }
 
 function buildUserPrompt(ctx) {
   const usable = ctx.candidates.filter((c) => !ctx.excludedPlaceIds.has(c.providerPlaceId));
-  const sites = usable.filter((c) => c.slotHints?.includes("activity"));
-  const food = usable.filter((c) => !c.slotHints?.includes("activity"));
-  const balancedCandidates = [...sites.slice(0, 55), ...food.slice(0, 35)];
+  const regionNames = Array.from(new Set(ctx.days.map((d) => d.region).filter(Boolean)));
+  let balancedCandidates;
+  if (regionNames.length > 1) {
+    const perRegionSites = Math.max(14, Math.floor(60 / regionNames.length));
+    const perRegionFood = Math.max(10, Math.floor(38 / regionNames.length));
+    balancedCandidates = regionNames.flatMap((reg) => {
+      const regPool = usable.filter((c) => c.region === reg);
+      const sites = regPool.filter((c) => c.slotHints?.includes("activity"));
+      const food = regPool.filter((c) => !c.slotHints?.includes("activity"));
+      return [...sites.slice(0, perRegionSites), ...food.slice(0, perRegionFood)];
+    });
+  } else {
+    const sites = usable.filter((c) => c.slotHints?.includes("activity"));
+    const food = usable.filter((c) => !c.slotHints?.includes("activity"));
+    balancedCandidates = [...sites.slice(0, 55), ...food.slice(0, 35)];
+  }
   return JSON.stringify(
     {
       destination: ctx.destinationName,
+      orderedRegions: regionNames,
       preferredStates: ctx.constraints?.preferredStates ?? [],
       budgetTier: ctx.budgetTier,
       pace: ctx.pace,
@@ -49,6 +65,9 @@ function buildUserPrompt(ctx) {
         dayNumber: d.dayNumber,
         date: d.date,
         dayOfWeek: d.dayOfWeek,
+        region: d.region || undefined,
+        regionHub: d.regionHub || undefined,
+        travelFromPrev: d.travelFromPrev?.summary || undefined,
         targetStops: d.targetStops,
         slotPlan: d.slotPlan,
         lockedStops: (d.lockedStops ?? []).map((s) => ({
@@ -104,14 +123,31 @@ class DeterministicCurator {
 
     const daysOutput = [];
     ctx.days.forEach((day, dayIdx) => {
-      const anchorZone = sortedZones[dayIdx % Math.max(1, sortedZones.length)]?.[0] ?? "Central";
-      const anchorList = zoneBuckets.get(anchorZone) ?? available;
-      const anchorPoint = anchorList[0] ?? available[0];
+      const regionPool = day.region
+        ? available.filter((c) => c.region === day.region)
+        : available;
+      const dayAvailable = regionPool.length > 0 ? regionPool : available;
+      const dayZones = new Map();
+      for (const c of dayAvailable) {
+        const zone = c.zone || c.neighborhood || day.regionHub || "Central";
+        const list = dayZones.get(zone) ?? [];
+        list.push(c);
+        dayZones.set(zone, list);
+      }
+      const daySortedZones = Array.from(dayZones.entries()).sort((a, b) => {
+        const sumA = a[1].reduce((acc, c) => acc + (c.score ?? 1), 0);
+        const sumB = b[1].reduce((acc, c) => acc + (c.score ?? 1), 0);
+        return sumB - sumA;
+      });
+      const zoneIdx = day.regionDayIndex ? day.regionDayIndex - 1 : dayIdx;
+      const anchorZone = daySortedZones[zoneIdx % Math.max(1, daySortedZones.length)]?.[0] ?? (day.regionHub || sortedZones[0]?.[0] || "Central");
+      const anchorList = dayZones.get(anchorZone) ?? dayAvailable;
+      const anchorPoint = anchorList[0] ?? dayAvailable[0];
       const stops = [];
       let lastPoint = anchorPoint ? { lat: anchorPoint.lat, lng: anchorPoint.lng } : null;
 
       for (const desiredSlot of day.slotPlan) {
-        const pool = available.filter((c) => !usedIds.has(c.providerPlaceId));
+        const pool = dayAvailable.filter((c) => !usedIds.has(c.providerPlaceId));
         if (pool.length === 0) break;
         const openPool = pool.filter(
           (c) => !c.openingHours?.length || c.openingHours.some((w) => w.day === day.dayOfWeek)

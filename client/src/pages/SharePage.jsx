@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Clock, ExternalLink, Footprints, Plus, Printer, Star } from "lucide-react";
+import { Car, Clock, ExternalLink, Footprints, Plane, Plus, Printer, Star, TrainFront } from "lucide-react";
 import { Navbar } from "../components/Navbar.jsx";
 import { ItineraryMap, mapStopsFromItems } from "../components/ItineraryMap.jsx";
 import { PlacePhoto } from "../components/PlacePhoto.jsx";
+import { DayNavigator } from "../components/DayNavigator.jsx";
 import NotFoundPage from "./NotFoundPage.jsx";
 import {
   buildGoogleMapsDayRouteUrl,
@@ -47,6 +48,7 @@ export default function SharePage() {
 
   const activeDay = trip?.days?.find((d) => d.id === activeDayId) ?? trip?.days?.[0];
   const dayColor = activeDay ? createDayColor(activeDay.dayNumber) : "#0f766e";
+  const activeDayCity = activeDay?.regionHub || activeDay?.region || trip?.destinationName || "";
   const activeDaySites = useMemo(() => (activeDay ? activeDay.items.filter(isVisitingSite) : []), [activeDay]);
   const mapStops = useMemo(() => (activeDay ? mapStopsFromItems(activeDay.dayNumber, activeDaySites) : []), [activeDay, activeDaySites]);
   const routeUrl = activeDay ? buildGoogleMapsDayRouteUrl(activeDaySites.map((i) => ({ name: i.displayName, lat: i.lat, lng: i.lng }))) : null;
@@ -74,22 +76,37 @@ export default function SharePage() {
       </div>
       <div className="flex min-h-0 w-full flex-1 overflow-hidden print:block print:overflow-visible">
         <aside className="glass-pane print-full flex min-h-0 w-full flex-col overflow-hidden border-r border-white/65 lg:w-[440px] lg:shrink-0 xl:w-[490px]">
-          <div className="no-print flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/60 bg-white/25 px-4 py-2.5">
-            {trip.days.map((d) => (
-              <button key={d.id} type="button" onClick={() => { setActiveDayId(d.id); setActiveStopId(null); }} className={cn("flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold", activeDay?.id === d.id ? "border-zinc-900 bg-zinc-900/90 text-white" : "glass-pill text-zinc-700")}>
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: createDayColor(d.dayNumber) }} />Day {d.dayNumber}
-              </button>
-            ))}
-          </div>
+          <DayNavigator
+            days={trip.days}
+            activeDayId={activeDay?.id ?? ""}
+            onSelectDay={(id) => { setActiveDayId(id); setActiveStopId(null); }}
+          />
           {activeDay && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden print:overflow-visible">
               <div className="shrink-0 px-4 pb-3 pt-4 sm:px-5">
                 <div className="flex items-start justify-between gap-2">
-                  <div><span className="font-mono text-xs text-zinc-500">{formatShortDate(activeDay.date)}</span><h2 className="text-base font-bold text-zinc-900">{activeDay.theme || activeDay.neighborhood}</h2></div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs text-zinc-500">{formatShortDate(activeDay.date)}</span>
+                      {activeDay.region && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">{activeDay.region}</span>}
+                    </div>
+                    <h2 className="text-base font-bold text-zinc-900">{activeDay.theme || activeDay.neighborhood}</h2>
+                  </div>
                   {routeUrl && <a href={routeUrl} target="_blank" rel="noreferrer" className="no-print glass-pill inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700">Open route<ExternalLink className="h-3 w-3" /></a>}
                 </div>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-5 print:overflow-visible space-y-1.5">
+                {activeDay.travelFromPrev && (
+                  <div className="mb-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-3 text-amber-950">
+                    <div className="flex items-start gap-2">
+                      {activeDay.travelFromPrev.mode === "flight" ? <Plane className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" /> : activeDay.travelFromPrev.mode === "train" ? <TrainFront className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" /> : <Car className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />}
+                      <div className="text-[11px]">
+                        <div className="font-bold">Inter-state travel: {activeDay.travelFromPrev.fromName} ({activeDay.travelFromPrev.fromHub}) → {activeDay.travelFromPrev.toName} ({activeDay.travelFromPrev.toHub})</div>
+                        <div className="text-amber-900/85">~{activeDay.travelFromPrev.distanceKm?.toLocaleString?.("en-US") ?? activeDay.travelFromPrev.distanceKm} km · ~{activeDay.travelFromPrev.durationLabel} · {activeDay.travelFromPrev.advice}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {activeDaySites.map((item, idx) => (
                   <div key={item.id}>
                     <div onClick={() => setActiveStopId(item.id)} className={cn("print-card cursor-pointer rounded-2xl p-3.5", activeStopId === item.id ? "glass-card-active" : "glass-card")}>
@@ -110,7 +127,7 @@ export default function SharePage() {
                                 <span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" />{item.durationMin}m</span>
                               </div>
                             </div>
-                            <PlacePhoto name={item.displayName} city={trip.destinationName} category={item.category} className="h-20 w-24" />
+                            <PlacePhoto name={item.displayName} city={activeDayCity} category={item.category} className="h-20 w-24" />
                           </div>
                           {item.rationale && <p className="mt-1.5 text-xs text-zinc-600">{item.rationale}</p>}
                         </div>
@@ -128,7 +145,7 @@ export default function SharePage() {
           )}
         </aside>
         <section className="map-pane relative hidden h-full min-h-0 min-w-0 flex-1 overflow-hidden lg:block">
-          <ItineraryMap center={{ lat: trip.destLat, lng: trip.destLng }} city={trip.destinationName} stops={mapStops} activeStopId={activeStopId} onSelectStop={setActiveStopId} />
+          <ItineraryMap center={{ lat: activeDay?.regionLat ?? trip.destLat, lng: activeDay?.regionLng ?? trip.destLng }} city={activeDayCity} stops={mapStops} activeStopId={activeStopId} onSelectStop={setActiveStopId} />
         </section>
       </div>
     </div>

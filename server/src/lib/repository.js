@@ -45,6 +45,11 @@ function serializeDay(day) {
     date: day.date,
     theme: day.theme ?? "",
     neighborhood: day.neighborhood ?? "",
+    region: day.region ?? "",
+    regionHub: day.regionHub ?? "",
+    regionLat: day.regionLat ?? null,
+    regionLng: day.regionLng ?? null,
+    travelFromPrev: day.travelFromPrev ?? null,
     items: sortedItems.map(serializeItem),
   };
 }
@@ -58,6 +63,22 @@ export async function serializeTrip(doc) {
     .sort({ createdAt: -1 })
     .lean();
 
+  const rawConstraints = doc.constraints ?? {
+    withKids: false,
+    mobilityFriendly: false,
+    dietary: "none",
+    travelMode: "walk",
+    lodgingArea: "",
+    regionBases: {},
+    preferredStates: [],
+    groupSize: 2,
+  };
+  const regionBasesObj =
+    rawConstraints.regionBases instanceof Map
+      ? Object.fromEntries(rawConstraints.regionBases.entries())
+      : rawConstraints.regionBases && typeof rawConstraints.regionBases === "object"
+      ? { ...rawConstraints.regionBases }
+      : {};
   const sortedDays = [...(doc.days ?? [])].sort((a, b) => a.dayNumber - b.dayNumber);
   return {
     id: String(doc._id),
@@ -71,14 +92,9 @@ export async function serializeTrip(doc) {
     budgetTier: doc.budgetTier,
     pace: doc.pace,
     interests: doc.interests ?? [],
-    constraints: doc.constraints ?? {
-      withKids: false,
-      mobilityFriendly: false,
-      dietary: "none",
-      travelMode: "walk",
-      lodgingArea: "",
-      preferredStates: [],
-      groupSize: 2,
+    constraints: {
+      ...rawConstraints,
+      regionBases: regionBasesObj,
     },
     status: doc.status,
     dataSource: doc.dataSource,
@@ -282,6 +298,11 @@ export async function getSharedTripByToken(token) {
       date: d.date,
       theme: d.theme,
       neighborhood: d.neighborhood,
+      region: d.region ?? "",
+      regionHub: d.regionHub ?? "",
+      regionLat: d.regionLat ?? null,
+      regionLng: d.regionLng ?? null,
+      travelFromPrev: d.travelFromPrev ?? null,
       items: d.items.map(({ userNotes: _strip, ...pub }) => pub),
     })),
   };

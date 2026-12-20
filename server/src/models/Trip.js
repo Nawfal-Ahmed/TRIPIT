@@ -38,11 +38,32 @@ const itemSchema = new mongoose.Schema({
   warnings: { type: [warningSchema], default: [] },
 });
 
+const travelFromPrevSchema = new mongoose.Schema(
+  {
+    fromName: String,
+    fromHub: String,
+    toName: String,
+    toHub: String,
+    distanceKm: Number,
+    mode: { type: String, enum: ["drive", "train", "flight"] },
+    durationMin: Number,
+    durationLabel: String,
+    summary: String,
+    advice: String,
+  },
+  { _id: false }
+);
+
 const daySchema = new mongoose.Schema({
   dayNumber: { type: Number, required: true },
   date: { type: String, required: true },
   theme: { type: String, default: "" },
   neighborhood: { type: String, default: "" },
+  region: { type: String, default: "" },
+  regionHub: { type: String, default: "" },
+  regionLat: { type: Number, default: null },
+  regionLng: { type: Number, default: null },
+  travelFromPrev: { type: travelFromPrevSchema, default: null },
   items: { type: [itemSchema], default: [] },
 });
 
@@ -57,6 +78,7 @@ const constraintsSchema = new mongoose.Schema(
     },
     travelMode: { type: String, enum: ["walk", "transit", "drive"], default: "walk" },
     lodgingArea: { type: String, default: "" },
+    regionBases: { type: Map, of: String, default: () => ({}) },
     preferredStates: { type: [String], default: [] },
     dailyBudgetUsd: { type: Number, default: undefined },
     groupSize: { type: Number, default: 2 },
